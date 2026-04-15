@@ -1,29 +1,73 @@
 // Timer.js
-// Use Closures or private class fields (#) to protect internal state variables from being modified directly by the UI.
+// using private class fields (#) to protect internal state variables 
+// so they cannot be mutated directly by the UI or outside code.
 
 export class Timer {
-    // Examples of private fields to protect state:
-    // #intervalId = null;
-    // #secondsRemaining = 25 * 60;
-    // #mode = 'work'; // 'work' or 'break'
+    #intervalId = null;
+    #secondsRemaining = 25 * 60;
+    #mode = 'work'; // 'work' or 'break'
+    #workDuration = 25 * 60;
+    #breakDuration = 5 * 60;
+    #isRunning = false;
 
-    constructor() {
-        // Initialize your timer configuration here
+    // We accept callbacks so the Timer doesn't directly manipulate the DOM (UI separation)
+    constructor(onTick, onModeChange) {
+        this.onTick = onTick; 
+        this.onModeChange = onModeChange;
     }
 
     start() {
-        // Implement start and countdown logic.
-        // It must count down accurately based on the remaining time.
+        if (this.#isRunning) return; // Prevent multiple intervals
+        this.#isRunning = true;
+
+        this.#intervalId = setInterval(() => {
+            if (this.#secondsRemaining > 0) {
+                this.#secondsRemaining--;
+                this.onTick(this.getFormattedTime());
+            } else {
+                this.#switchMode(); // Automatically transition mode when hitting 0
+            }
+        }, 1000);
     }
 
     pause() {
-        // Implement pause logic.
+        if (!this.#isRunning) return;
+        this.#isRunning = false;
+        clearInterval(this.#intervalId);
     }
 
     reset() {
-        // Implement reset logic (back to 25:00 or 05:00 based on mode).
+        this.pause();
+        this.#mode = 'work'; // Default to work mode
+        this.#secondsRemaining = this.#workDuration;
+        this.onModeChange(this.#mode);
+        this.onTick(this.getFormattedTime());
     }
 
-    // You may need methods or callbacks to notify UI when the time updates
-    // or when the transition from Work to Break happens automatically.
+    #switchMode() {
+        this.pause();
+        
+        // Transition logic
+        if (this.#mode === 'work') {
+            this.#mode = 'break';
+            this.#secondsRemaining = this.#breakDuration;
+        } else {
+            this.#mode = 'work';
+            this.#secondsRemaining = this.#workDuration;
+        }
+        
+        this.onModeChange(this.#mode);
+        this.onTick(this.getFormattedTime());
+        
+        // Automatically start the next session
+        this.start();
+    }
+
+    // Expose a safe way for external code to ask for the current time
+    getFormattedTime() {
+        const minutes = Math.floor(this.#secondsRemaining / 60);
+        const seconds = this.#secondsRemaining % 60;
+        // padStart ensures 9 seconds becomes '09' instead of '9'
+        return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    }
 }
